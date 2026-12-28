@@ -1,49 +1,23 @@
-# plan-verify: planner, worker, and verifier on Claude Opus 5.5
+# google-ple-agent
 
-Builds on [`minimal`](../minimal/) by running the same agent loop across three
-distinct roles (planner, worker, and verifier) in separate conversations using
-`google-cloud/claude-opus-5-5`. Run `diff -u ../minimal/serve.py serve.py` to
-see the exact changes from `minimal`.
+Plan and verify agent harness for Physical-Engineering's Last Exam.
 
-## How it works
+## Design
+Built from the official plan-verify sample in google-research/ple, with a verification ledger contract in harness.py. The agent must list deliverables first, trace each claim to a source file or calculation, check units and sign conventions, run independent numeric checks, verify output files, and state assumptions instead of inventing missing drawing values.
 
-`agent()` wraps `minimal`'s tool-calling loop (including backoff retries and
-context-overflow trimming) as a reusable function that takes a message history,
-a tool list, and a step deadline. `solve()` calls it across three stages:
+## Files
+- submission.yaml: google-cloud/gemini-3.8-flash
+- serve.py: WebSocket harness entry point
+- taskbridge.py: task and model bridge from the official sample
+- harness.py: verification ledger contract
+- figures/: architecture, verification loop and budget diagrams
+- LICENSE: MIT
 
-1. The planner (`bash`, `read_file`) explores the project files and writes a
-   structured plan covering each required deliverable, its path and format, the
-   engineering method, and how to verify the result.
-2. The worker (`bash`, `read_file`, `write_file`) takes the task instruction and the planner's plan, produces the deliverables, and writes the summary used as `final_message`.
-3. The verifier (`bash`, `read_file`) starts a fresh conversation containing
-   only the task instruction, the plan, and the worker's summary (without the
-   worker's intermediate reasoning). It inspects the generated deliverables and
-   replies either `PASS` or a numbered list of issues. Any issues are fed back
-   into the worker's conversation for a fix round (up to two verify-and-fix
-   rounds total).
+## Validation status
+Kit check was run in GitHub Codespaces. The submission.yaml check passed for name, model and egress. Full kit check needs a model proxy key or a local model server, and dev artifacts need gated Hugging Face dataset access plus a model route. No artifacts are included yet, and none are fabricated.
 
-### Time budget allocation
-
-| Step | Wraps up when |
-|---|---|
-| Planner | 10% of total task time is used (`PLAN_SHARE`) |
-| Worker | 25% of total task time remains (`CHECK_SHARE`) |
-| Verifier | 12.5% of total task time remains |
-| Fix round | 4 minutes remain (`WRAP_UP_SEC`) |
-
-A verification or fix step only starts if at least 2 minutes remain before its
-wrap-up deadline (`MIN_STEP_SEC`); otherwise it is skipped so the harness
-doesn't start a toolless turn. Each step's final wrap-up call gets up to 4
-minutes (`WRAP_UP_SEC`). Like `minimal`, this starter does not call task MCP
-servers, so `kit check` prints a warning at the `mcp` stage.
-
-| File | Purpose |
-|---|---|
-| `serve.py` | Multi-role loop, time budgeting, and role prompts |
-| `taskbridge.py` | Serve protocol implementation (shared across Python samples) |
-| `requirements.txt` | Pinned `openai` and `websockets` dependencies |
-| `submission.yaml` | Model declaration, build command, and server startup command |
-
-## Customizing
-
-You can switch `model_api` in `submission.yaml` to any model in [`docs/models.md`](../../docs/models.md). The code reads `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `MODEL_NAME`, and `MAX_OUTPUT_TOKENS` (default `32000`, configurable under `env:`). Role prompts (`PLANNER`, `WORKER`, `VERIFIER`) and time-share constants live at the top of `serve.py`.
+## Next steps
+1. Accept gated dataset terms and create a Hugging Face read token.
+2. Configure a free local model server or official proxy.
+3. Run eval/run.py on the 29 dev tasks.
+4. Run kit check and kit artifacts, commit artifacts, then submit the Kaggle writeup with repo URL and commit SHA.
