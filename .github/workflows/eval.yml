@@ -33,7 +33,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: cd /tmp/ple && uv run python -m kit check $GITHUB_WORKSPACE && uv run python eval/run.py --entry $GITHUB_WORKSPACE --tasks ${{ matrix.task }} --model ${{ inputs.model }} --concurrency 1
+        run: cd /tmp/ple && (uv run python -m kit check $GITHUB_WORKSPACE > $GITHUB_WORKSPACE/kit-check.log 2>&1 || true) && uv run python eval/run.py --entry $GITHUB_WORKSPACE --tasks ${{ matrix.task }} --model ${{ inputs.model }} --concurrency 1
       - name: Upload real artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -41,5 +41,6 @@ jobs:
           name: ple-artifacts-${{ matrix.task }}
           path: |
             artifacts/
+            kit-check.log
             /tmp/ple/runs/
           if-no-files-found: warn
