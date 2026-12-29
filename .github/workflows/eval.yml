@@ -1,0 +1,45 @@
+name: PLE dev eval (one task per runner)
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: 'Comma-separated task ids, or all'
+        default: 'all'
+      model:
+        description: 'Dev model (own key, local only)'
+        default: 'gemini/gemini-3-flash-preview'
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 370
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        task: [advanced-battery-materials, autonomous-vehicle-simulation, biosignal-processing-pipeline, building-energy-optimization, computational-chemistry, data-center-site-model, drone-swarm-coordination, earthquake-resilient-design, electric-motor-design, energy-grid-optimization, fluid-dynamics-simulation, fusion-reactor-design, geothermal-energy-system, high-speed-rail-design, materials-science-discovery, medical-imaging-system, nanotechnology-fabrication, ocean-wave-energy, particle-accelerator-design, quantum-computing-hardware, renewable-energy-storage, robotics-manipulation, semiconductor-fabrication, smart-city-infrastructure, solar-panel-optimization, space-mission-design, structural-health-monitoring, sustainable-architecture, wind-turbine-design]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          docker image prune -af || true
+          df -h .
+      - name: Clone official PLE kit
+        run: git clone --depth 1 https://github.com/google-research/ple /tmp/ple
+      - name: Install eval deps
+        run: pip install -q uv && cd /tmp/ple && uv sync
+      - name: Run one dev task
+        if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: cd /tmp/ple && uv run python -m kit check $GITHUB_WORKSPACE && uv run python eval/run.py --entry $GITHUB_WORKSPACE --tasks ${{ matrix.task }} --model ${{ inputs.model }} --concurrency 1
+      - name: Upload real artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ple-artifacts-${{ matrix.task }}
+          path: |
+            artifacts/
+            /tmp/ple/runs/
+          if-no-files-found: warn
