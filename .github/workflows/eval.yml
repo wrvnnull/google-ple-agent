@@ -33,14 +33,22 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: cd /tmp/ple && (uv run python -m kit check $GITHUB_WORKSPACE > $GITHUB_WORKSPACE/kit-check.log 2>&1 || true) && uv run python eval/run.py --entry $GITHUB_WORKSPACE --tasks ${{ matrix.task }} --model ${{ inputs.model }} --concurrency 1
+          MODEL_PROXY_URL: ${{ secrets.MODEL_PROXY_URL }}
+          MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
+        run: |
+          mkdir -p /tmp/entry
+          rsync -a --exclude .git --exclude eval-out "$GITHUB_WORKSPACE/" /tmp/entry/
+          sed -i "s|^  api:.*|  api: ${{ inputs.model }}|" /tmp/entry/submission.yaml
+          grep "^  api:" /tmp/entry/submission.yaml
+          cd /tmp/ple
+          (uv run python -m kit check /tmp/entry > "$GITHUB_WORKSPACE/kit-check.log" 2>&1 || true)
+          uv run python eval/run.py /tmp/entry --tasks "${{ matrix.task }}" --out "$GITHUB_WORKSPACE/eval-out"
       - name: Upload real artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ple-artifacts-${{ matrix.task }}
           path: |
-            artifacts/
+            eval-out/
             kit-check.log
-            /tmp/ple/runs/
-          if-no-files-found: warn
+          if-no-files-found: error
