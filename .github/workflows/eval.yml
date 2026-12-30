@@ -10,13 +10,14 @@ on:
         default: 'gemini/gemini-3-flash-preview'
 jobs:
   eval:
+    if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
     runs-on: ubuntu-latest
     timeout-minutes: 370
     strategy:
       fail-fast: false
       max-parallel: 4
       matrix:
-        task: [advanced-battery-materials, autonomous-vehicle-simulation, biosignal-processing-pipeline, building-energy-optimization, computational-chemistry, data-center-site-model, drone-swarm-coordination, earthquake-resilient-design, electric-motor-design, energy-grid-optimization, fluid-dynamics-simulation, fusion-reactor-design, geothermal-energy-system, high-speed-rail-design, materials-science-discovery, medical-imaging-system, nanotechnology-fabrication, ocean-wave-energy, particle-accelerator-design, quantum-computing-hardware, renewable-energy-storage, robotics-manipulation, semiconductor-fabrication, smart-city-infrastructure, solar-panel-optimization, space-mission-design, structural-health-monitoring, sustainable-architecture, wind-turbine-design]
+        task: [data-hall-mep-routing, fire-test-validation-memo, data-hall-mep-routing-offset, eor-review-corrections, foundation-strategy, landscape-sheet-revision, data-center-site-model, engineers-estimate-check, footing-settlement-verification, solar-supplemental-review, solar-witness-test-package, frame-extension-method, fire-solve-convergence, les-mesh-resolution, mv-conveyance-study, data-hall-device-takeoff, division-26-specifications, heat-rejection-life-cycle-cost, cooling-water-flush-plan, wind-diaphragm-shear, seismic-diaphragm-shear, roof-deck-design, fill-compaction-acceptance, shoring-design-verification, emergency-spillway-check, pre-application-capacity-response, permission-to-operate-memo, backfeed-energization-reply, lv-cable-sizing]
     steps:
       - uses: actions/checkout@v4
       - name: Free disk space
@@ -29,7 +30,6 @@ jobs:
       - name: Install eval deps
         run: pip install -q uv && cd /tmp/ple && uv sync
       - name: Run one dev task
-        if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -37,6 +37,9 @@ jobs:
           MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
         run: |
           set -x
+          export GEMINI_API_KEY="$(printf %s "$GEMINI_API_KEY" | tr -d '[:space:]')"
+          export HF_TOKEN="$(printf %s "$HF_TOKEN" | tr -d '[:space:]')"
+          export MODEL_PROXY_KEY="$(printf %s "$MODEL_PROXY_KEY" | tr -d '[:space:]')"
           mkdir -p /tmp/entry
           rsync -a --exclude .git --exclude eval-out "$GITHUB_WORKSPACE/" /tmp/entry/
           sed -i "s|^model_api:.*|model_api: ${{ inputs.model }}|" /tmp/entry/submission.yaml
