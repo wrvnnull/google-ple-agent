@@ -10,7 +10,6 @@ on:
         default: 'gemini/gemini-3-flash-preview'
 jobs:
   eval:
-    if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
     runs-on: ubuntu-latest
     timeout-minutes: 370
     strategy:
@@ -21,15 +20,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Free disk space
+        if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
           docker image prune -af || true
           df -h .
       - name: Clone official PLE kit
+        if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
         run: git clone --depth 1 https://github.com/google-research/ple /tmp/ple
       - name: Install eval deps
+        if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
         run: pip install -q uv && cd /tmp/ple && uv sync
       - name: Run one dev task
+        if: inputs.tasks == 'all' || contains(inputs.tasks, matrix.task)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -49,7 +52,7 @@ jobs:
           cat "$GITHUB_WORKSPACE/kit-check.log" || true
           uv run python eval/run.py /tmp/entry --tasks "${{ matrix.task }}" --out "$GITHUB_WORKSPACE/eval-out"
       - name: Upload real artifacts
-        if: always()
+        if: always() && (inputs.tasks == 'all' || contains(inputs.tasks, matrix.task))
         uses: actions/upload-artifact@v4
         with:
           name: ple-artifacts-${{ matrix.task }}
