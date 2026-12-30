@@ -36,12 +36,14 @@ jobs:
           MODEL_PROXY_URL: ${{ secrets.MODEL_PROXY_URL }}
           MODEL_PROXY_KEY: ${{ secrets.MODEL_PROXY_KEY }}
         run: |
+          set -x
           mkdir -p /tmp/entry
           rsync -a --exclude .git --exclude eval-out "$GITHUB_WORKSPACE/" /tmp/entry/
-          sed -i "s|^  api:.*|  api: ${{ inputs.model }}|" /tmp/entry/submission.yaml
-          grep "^  api:" /tmp/entry/submission.yaml
+          sed -i "s|^model_api:.*|model_api: ${{ inputs.model }}|" /tmp/entry/submission.yaml
+          grep "^model_api:" /tmp/entry/submission.yaml
           cd /tmp/ple
           (uv run python -m kit check /tmp/entry > "$GITHUB_WORKSPACE/kit-check.log" 2>&1 || true)
+          cat "$GITHUB_WORKSPACE/kit-check.log" || true
           uv run python eval/run.py /tmp/entry --tasks "${{ matrix.task }}" --out "$GITHUB_WORKSPACE/eval-out"
       - name: Upload real artifacts
         if: always()
